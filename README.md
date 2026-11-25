@@ -184,3 +184,9 @@ to `OUTPUT_FOLDER/SKSE/Plugins` (set `OUTPUT_FOLDER` in `CMakeLists.txt`).
 CommonLibSSE-NG is the alandtse fork, tag v9.1.0, built from source out of the submodule
 `extern/CommonLibSSE-NG` (vcpkg supplies fmt, spdlog, rapidcsv, DirectXTK). SimpleIni, the
 SkyPrompt API and the QuickLoot API headers are vendored under `include/`.
+
+## License
+
+Copyright (C) 2026 StinkyPumpkin
+
+GPL-3.0-or-later (`LICENSE`): free software under the GNU General Public License, version 3 or (at your option) any later version, WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. Built with [CommonLibSSE-NG](https://github.com/alandtse/CommonLibSSE-NG) by alandtse (v9.1.0, GPL-3.0-or-later with the Modding Exception). The vendored headers keep their own licences: SimpleIni (Brodie Thiesfield, MIT), SkyPrompt API (A. Ege Yilmaz, MIT), QuickLoot API (MIT).
