@@ -1292,12 +1292,14 @@ namespace RespectManager
 		auto* actor = ref->As<RE::Actor>();
 		if (!actor || !actor->IsDead() || IsRemainsDraugr(actor)) return;
 
-		const bool reset = PFR::Settings::GetSingleton().resurrectResetInventory.load();
-		actor->Resurrect(reset, true);  // (resetInventory, attach3D)
+		// Never resets the inventory (that is console "resurrect 1"): a reset hands back the gear
+		// you already looted, so it could be taken twice, and drops whatever you gave them. They
+		// come back with what they still carry. (resetInventory, attach3D)
+		actor->Resurrect(false, true);
 		PlayTurnUndeadSound();
 
 		if (PFR::Settings::GetSingleton().debug.load()) {
-			logger::debug("Resurrect: {:08X} reset={}", a_refID, reset);
+			logger::debug("Resurrect: {:08X} (inventory kept)", a_refID);
 		}
 	}
 

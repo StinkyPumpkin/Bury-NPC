@@ -25,6 +25,15 @@ namespace PFR
 
 		void Load();
 
+		// Writes one setting into BuryTakeBodies.ini (the SKSE Menu Framework page saves
+		// through this). Only that key's line changes. Any thread.
+		void Save(const char* a_section, const char* a_key, const std::string& a_value);
+		void Save(const char* a_section, const char* a_key, bool a_value) { Save(a_section, a_key, std::string(a_value ? "true" : "false")); }
+		void Save(const char* a_section, const char* a_key, int32_t a_value) { Save(a_section, a_key, std::to_string(a_value)); }
+
+		// debug = true raises the log level, or every logger::debug line is dropped.
+		void ApplyLogLevel();
+
 		std::atomic<bool> debug{ false };
 
 		// DX scancodes.  F = 0x21 (33), R = 0x13 (19) by default.
@@ -48,10 +57,6 @@ namespace PFR
 		// SKSE gamepad keycode 266-281; -1 = none.
 		std::atomic<int32_t> revealGamepad{ -1 };
 		std::atomic<bool>    resurrectEnabled{ true };
-		// Reset the actor's inventory on resurrect: true = they come back fully
-		// re-equipped (like console "resurrect 1"); false = keep their current
-		// (possibly looted) inventory (like bare "resurrect").
-		std::atomic<bool>    resurrectResetInventory{ true };
 
 		// Destroy-grave: hold this MODIFIER while looking at one of our graves
 		// to reveal a "Destroy Grave" hold prompt on graveDestroyKey.  Hidden

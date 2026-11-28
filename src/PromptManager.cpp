@@ -818,7 +818,16 @@ void PromptManager::Hide()
 
 void PromptManager::RefreshHotkeys()
 {
+	// The settings page changed a key. Shown prompts point at the key arrays, so take them
+	// down first; the next crosshair event sends them again with the new keys. Main thread.
+	if (g_clientID == 0) return;
+	Hide();
 	BuildButtonKeys();
+	logger::info("PromptManager: keys reloaded (Lay/Bury kb{} pad{}, Res/Take kb{} pad{}, grave kb{} pad{}, reveal kb{} pad{})",
+		PFR::Settings::GetSingleton().layKeyboard.load(), PFR::Settings::GetSingleton().layGamepad.load(),
+		PFR::Settings::GetSingleton().resurrectKeyboard.load(), PFR::Settings::GetSingleton().resurrectGamepad.load(),
+		PFR::Settings::GetSingleton().graveDestroyKey.load(), PFR::Settings::GetSingleton().graveDestroyGamepad.load(),
+		PFR::Settings::GetSingleton().graveDestroyModifier.load(), PFR::Settings::GetSingleton().revealGamepad.load());
 }
 
 void PromptManager::OnGameReset()

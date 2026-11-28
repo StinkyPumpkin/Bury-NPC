@@ -40,8 +40,8 @@ so a corpse behaves exactly as before until you ask for more.
   - A creature (even a unique horse or dragon): quest items come to you, the
     rest goes with the body. Loot first if you want the hide or the bones.
   - Lay to Rest leaves no grave: quest items always come to you.
-- **Shift + E, tap → Resurrect** — brings the actor back (`resurrectResetInventory`
-  decides whether they come back re-equipped or keep the looted inventory).
+- **Shift + E, tap → Resurrect** — brings the actor back with what they still carry
+  (anything you looted stays yours; nothing is reset or duplicated).
   Not offered on ash piles.
 - **Shift + E, hold on an ash pile → Pick Up** — the ashes are gathered into a small
   burial urn, "Ashes of <Name>", holding what they carried (quest items come to
@@ -121,8 +121,7 @@ missing, with its default value and comment, and leaves every line you already h
   but unused since the two-key layout.
 - `[Bury]` `requiresShovel` (default true), `buryAnimation` (default true),
   `buryAnimationDelay` (seconds the dig plays, default 4).
-- `[Resurrect]` `resurrectEnabled` (default true), `resurrectResetInventory`
-  (default true — same as console `resurrect 1`).
+- `[Resurrect]` `resurrectEnabled` (default true).
 - `[Grave]` `useDisplayName` (default true — engrave the runtime display name;
   false = base-object name like "Bandit"), `graveDestroyEnabled` (default true),
   `graveDestroyModifier` (default 42 = LShift, also the corpse reveal key),
@@ -134,6 +133,14 @@ missing, with its default value and comment, and leaves every line you already h
 - A key set to -1 on both keyboard and gamepad removes that prompt line.
 
 ## Changelog
+
+**Next (not released yet)**
+- Resurrect no longer resets the actor's inventory (it worked like console `resurrect 1`:
+  the gear you had looted came back, so it could be taken twice, and items you had given them
+  were lost). They now come back with what they still carry. The `resurrectResetInventory`
+  setting is gone; an old INI line for it does nothing.
+- An INI from an older version gets the settings it is missing added, with their defaults and
+  comments. Lines already in it are not changed.
 
 **1.6.2**
 - SkyPrompt 2.5.x: the grave prompts (Edit Epitaph, Dig Up, Destroy Grave) showed nothing and

@@ -20,6 +20,7 @@
 
 #include <fstream>
 #include <iterator>
+#include <mutex>
 
 namespace PFR
 {
@@ -31,6 +32,8 @@ namespace PFR
 
 	namespace
 	{
+		constexpr const wchar_t* kIniPath = L"Data/SKSE/Plugins/BuryTakeBodies.ini";
+
 		// 2026-09-26: the ini is no longer shipped (a redeploy would reset the user's values).
 		// The defaults live in Settings.h; IniDefaults.h holds the commented copy of them.
 		// A missing (or empty) file is written whole on the first run - under MO2 it lands in
@@ -110,7 +113,7 @@ namespace PFR
 
 	void Settings::Load()
 	{
-		const wchar_t* path = L"Data/SKSE/Plugins/BuryTakeBodies.ini";
+		const wchar_t* path = kIniPath;
 
 		WriteDefaultIniIfMissing(std::filesystem::path(path));
 
@@ -151,8 +154,6 @@ namespace PFR
 			ini.GetLongValue("Hotkeys", "revealGamepad", revealGamepad.load())));
 		resurrectEnabled.store(
 			ini.GetBoolValue("Resurrect", "resurrectEnabled", resurrectEnabled.load()));
-		resurrectResetInventory.store(
-			ini.GetBoolValue("Resurrect", "resurrectResetInventory", resurrectResetInventory.load()));
 
 		graveDestroyEnabled.store(
 			ini.GetBoolValue("Grave", "graveDestroyEnabled", graveDestroyEnabled.load()));
@@ -177,17 +178,48 @@ namespace PFR
 		hideQuickLootWhileRevealing.store(
 			ini.GetBoolValue("General", "hideQuickLootWhileRevealing", hideQuickLootWhileRevealing.load()));
 
-		// debug = true has to raise the log level, or every logger::debug line is dropped.
-		if (auto log = spdlog::default_logger()) {
-			const auto level = debug.load() ? spdlog::level::debug : spdlog::level::info;
-			log->set_level(level);
-			log->flush_on(level);
-		}
+		ApplyLogLevel();
 
 		logger::info(
 			"Settings: layKB={} buryKB={} collectKB={} collectEnabled={} "
 			"useDisplayName={} debug={}",
 			layKeyboard.load(), buryKeyboard.load(), collectKeyboard.load(),
 			collectEnabled.load(), useDisplayName.load(), debug.load());
+	}
+
+	void Settings::ApplyLogLevel()
+	{
+		if (auto log = spdlog::default_logger()) {
+			const auto level = debug.load() ? spdlog::level::debug : spdlog::level::info;
+			log->set_level(level);
+			log->flush_on(level);
+		}
+	}
+
+	void Settings::Save(const char* a_section, const char* a_key, const std::string& a_value)
+	{
+		static std::mutex lock;
+		const std::scoped_lock guard(lock);
+
+		const std::filesystem::path path(kIniPath);
+		WriteDefaultIniIfMissing(path);
+		std::string text;
+		if (!ReadWholeFile(path, text)) {
+			logger::warn("Settings: could not read {} - [{}] {} = {} only lasts until the game closes", path.string(), a_section, a_key, a_value);
+			return;
+		}
+		const auto changed = IniDefaults::SetValue(text, a_section, a_key, a_value);
+		if (changed == text) {
+			return;
+		}
+		// in place, like AddMissingSettings: under MO2 the file stays in the mod that holds it
+		std::ofstream out(path, std::ios::out | std::ios::binary | std::ios::trunc);
+		if (!out) {
+			logger::warn("Settings: could not write {} - [{}] {} = {} only lasts until the game closes", path.string(), a_section, a_key, a_value);
+			return;
+		}
+		out << changed;
+		out.close();
+		logger::info("Settings: [{}] {} = {} (settings page)", a_section, a_key, a_value);
 	}
 }

@@ -113,10 +113,6 @@ namespace PFR::IniDefaults
 			"; false = tapping the resurrect key no longer resurrects; the prompt then reads\n"
 			"; \"Take Body (hold)\" only.\n",
 			"true", true },
-		{ "Resurrect", "resurrectResetInventory",
-			"; true  = the actor comes back fully re-equipped (like console \"resurrect 1\").\n"
-			"; false = they keep their current (possibly looted) inventory.\n",
-			"true", true },
 
 		{ "Grave", "useDisplayName",
 			"; useDisplayName = true engraves the runtime name (Real Names / rename mods).\n"
@@ -369,6 +365,106 @@ namespace PFR::IniDefaults
 		for (const auto& line : lines) {
 			out += line;
 			out += eol;
+		}
+		return out;
+	}
+
+	// a_text = the existing file. Returns it with [a_section] a_key set to a_value (the settings
+	// page saves through this). Only that key's line changes: its spelling, the spaces around
+	// "=" and every other line are kept. A key written twice changes on its last line (the one
+	// SimpleIni reads). A key the file does not have yet is added like AddMissing adds it.
+	inline std::string SetValue(const std::string& a_text, std::string_view a_section, std::string_view a_key, std::string_view a_value)
+	{
+		const std::string eol = (a_text.find("\r\n") != std::string::npos || a_text.find('\n') == std::string::npos) ? "\r\n" : "\n";
+
+		std::vector<std::string> lines;
+		{
+			std::size_t start = 0;
+			while (start < a_text.size()) {
+				auto nl = a_text.find('\n', start);
+				if (nl == std::string::npos) {
+					nl = a_text.size();
+				}
+				std::string line = a_text.substr(start, nl - start);
+				if (!line.empty() && line.back() == '\r') {
+					line.pop_back();
+				}
+				lines.push_back(std::move(line));
+				start = nl + 1;
+			}
+		}
+
+		std::size_t found = std::string::npos;
+		bool inSection = false;
+		for (std::size_t i = 0; i < lines.size(); ++i) {
+			std::string_view view = lines[i];
+			if (i == 0 && view.size() >= 3 && view.substr(0, 3) == "\xEF\xBB\xBF") {
+				view.remove_prefix(3);
+			}
+			const auto name = detail::SectionName(view);
+			if (!name.empty()) {
+				inSection = detail::SameName(name, a_section);
+				continue;
+			}
+			if (!inSection || !detail::IsKeyLine(view)) {
+				continue;
+			}
+			const auto eq = view.find('=');
+			if (detail::SameName(detail::Trim(view.substr(0, eq)), a_key)) {
+				found = i;
+			}
+		}
+
+		if (found == std::string::npos) {
+			// not in the file: add it (with its comment when it is one of ours), then set it
+			bool known = false;
+			for (const auto& entry : kEntries) {
+				if (detail::SameName(entry.section, a_section) && detail::SameName(entry.key, a_key)) {
+					known = true;
+					break;
+				}
+			}
+			if (known) {
+				std::vector<std::string> added;
+				const auto withKey = AddMissing(
+					a_text,
+					[&](const char* s, const char* k) { return !(detail::SameName(s, a_section) && detail::SameName(k, a_key)); },
+					added);
+				if (!added.empty()) {
+					return SetValue(withKey, a_section, a_key, a_value);
+				}
+			}
+			// unknown key (or a no-longer-used one): append it in a [Section] block at the end
+			// (SimpleIni merges a repeated section, so this reads fine either way)
+			std::string out = a_text;
+			if (!out.empty() && out.back() != '\n') {
+				out += eol;
+			}
+			out += eol + "[" + std::string(a_section) + "]" + eol;
+			out += std::string(a_key) + " = " + std::string(a_value) + eol;
+			return out;
+		}
+
+		// keep "key<spaces>=<spaces>", replace the rest
+		std::string& line = lines[found];
+		const auto eq = line.find('=');
+		auto valueStart = eq + 1;
+		while (valueStart < line.size() && (line[valueStart] == ' ' || line[valueStart] == '\t')) {
+			++valueStart;
+		}
+		if (valueStart == eq + 1) {
+			line = line.substr(0, eq + 1) + std::string(a_value);
+		} else {
+			line = line.substr(0, valueStart) + std::string(a_value);
+		}
+
+		const bool endedWithNewline = !a_text.empty() && a_text.back() == '\n';
+		std::string out;
+		for (std::size_t i = 0; i < lines.size(); ++i) {
+			out += lines[i];
+			if (i + 1 < lines.size() || endedWithNewline) {
+				out += eol;
+			}
 		}
 		return out;
 	}
