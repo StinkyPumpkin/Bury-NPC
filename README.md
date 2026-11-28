@@ -109,6 +109,8 @@ the slot. Cap: 50 simultaneously-carried bodies.
 
 The INI is not shipped: the plugin writes it with the commented defaults the first
 time it runs (under MO2 it lands in `overwrite`), so an update never resets your values.
+When you already have an INI (from an older version), the plugin adds any setting it is
+missing, with its default value and comment, and leaves every line you already have alone.
 
 - `[General]` `shiftGatesPrompts` (default true — prompts only while the reveal
   modifier is held; false = always shown on a corpse), `hideQuickLootWhileRevealing`
