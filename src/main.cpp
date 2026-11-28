@@ -15,6 +15,7 @@
 
 #include "pch.h"
 #include "Settings.h"
+#include "SettingsMenu.h"
 #include "PromptManager.h"
 #include "RespectManager.h"
 #include "PickupManager.h"
@@ -62,6 +63,9 @@ namespace
 	void MessageHandler(SKSE::MessagingInterface::Message* a_msg)
 	{
 		switch (a_msg->type) {
+		case SKSE::MessagingInterface::kPostLoad:
+			SettingsMenu::Register();  // optional SKSE Menu Framework page
+			break;
 		case SKSE::MessagingInterface::kDataLoaded:
 			PFR::Settings::GetSingleton().Load();
 			RespectManager::OnDataLoaded();

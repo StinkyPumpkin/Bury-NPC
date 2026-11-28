@@ -24,4 +24,5 @@ THIRD-PARTY PARTS
   GPL-3.0-or-later with the Modding Exception and GPL-3.0 Linking Exception.
   https://github.com/alandtse/CommonLibSSE-NG
 - SimpleIni by Brodie Thiesfield (MIT), SkyPrompt API header by A. Ege Yilmaz
-  (MIT), QuickLoot API headers (MIT), PluginRequests headers.
+  (MIT), QuickLoot API headers (MIT), PluginRequests headers, SKSE Menu Framework
+  API header by QTR-Modding (LGPL-2.1; only used when SKSE Menu Framework is installed).

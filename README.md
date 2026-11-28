@@ -74,6 +74,9 @@ takes an item; it returns the moment you release Shift or look away.
 
 - **SKSE** and **Address Library for SKSE Plugins**
 - **SkyPrompt** (the prompt framework)
+- **SKSE Menu Framework** (optional) — adds a "Bury - Take Bodies" settings page:
+  keys (press to bind), controller buttons and every option. It edits the same INI, one
+  line per change, and changes apply at once. Without it, edit the INI.
 - **UIExtensions** (soft) — provides the custom-epitaph text box for Bury.
   Almost every load order already has it. Without it, Bury still works but
   inscribes the name only (no message box).
@@ -142,6 +145,8 @@ missing, with its default value and comment, and leaves every line you already h
   nothing.
 - An INI from an older version gets the settings it is missing added, with their defaults and
   comments. Lines already in it are not changed.
+- Optional settings page in SKSE Menu Framework (Bury - Take Bodies > Settings): keys,
+  controller buttons and every option, saved straight into the INI and applied at once.
 
 **1.6.2**
 - SkyPrompt 2.5.x: the grave prompts (Edit Epitaph, Dig Up, Destroy Grave) showed nothing and
@@ -193,10 +198,11 @@ to `OUTPUT_FOLDER/SKSE/Plugins` (set `OUTPUT_FOLDER` in `CMakeLists.txt`).
 
 CommonLibSSE-NG is the alandtse fork, tag v9.1.0, built from source out of the submodule
 `extern/CommonLibSSE-NG` (vcpkg supplies fmt, spdlog, rapidcsv, DirectXTK). SimpleIni, the
-SkyPrompt API and the QuickLoot API headers are vendored under `include/`.
+SkyPrompt API, the QuickLoot API and the SKSE Menu Framework API headers are vendored under
+`include/`.
 
 ## License
 
 Copyright (C) 2026 StinkyPumpkin
 
-GPL-3.0-or-later (`LICENSE`): free software under the GNU General Public License, version 3 or (at your option) any later version, WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. Built with [CommonLibSSE-NG](https://github.com/alandtse/CommonLibSSE-NG) by alandtse (v9.1.0, GPL-3.0-or-later with the Modding Exception). The vendored headers keep their own licences: SimpleIni (Brodie Thiesfield, MIT), SkyPrompt API (A. Ege Yilmaz, MIT), QuickLoot API (MIT).
+GPL-3.0-or-later (`LICENSE`): free software under the GNU General Public License, version 3 or (at your option) any later version, WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. Built with [CommonLibSSE-NG](https://github.com/alandtse/CommonLibSSE-NG) by alandtse (v9.1.0, GPL-3.0-or-later with the Modding Exception). The vendored headers keep their own licences: SimpleIni (Brodie Thiesfield, MIT), SkyPrompt API (A. Ege Yilmaz, MIT), QuickLoot API (MIT), SKSE Menu Framework API header (QTR-Modding, LGPL-2.1; loaded at run time only when SKSE Menu Framework is installed).

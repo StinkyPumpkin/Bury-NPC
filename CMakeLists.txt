@@ -42,6 +42,7 @@ include("${CLIB_SOURCE_DIR}/cmake/CommonLibSSE.cmake")
 add_commonlibsse_plugin(${PROJECT_NAME} MINIMUM_SKSE_VERSION 0.0.0 SOURCES
     src/main.cpp
     src/Settings.cpp
+    src/SettingsMenu.cpp
     src/PromptManager.cpp
     src/RespectManager.cpp
     src/PickupManager.cpp
