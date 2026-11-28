@@ -103,11 +103,6 @@ namespace PFR::IniDefaults
 			"; false = holding the resurrect key no longer takes the body. With Resurrect\n"
 			"; also off, that key's prompt is hidden entirely.\n",
 			"true", true },
-		{ "Collect", "followersCarryBodies",
-			"; true = you can hand a carried body to a follower: bodies don't count against the\n"
-			"; follower's carry limit while you trade with them. false = the game's normal limit\n"
-			"; applies, and most followers refuse a body (\"can't carry any more\").\n",
-			"true", true },
 
 		{ "Resurrect", "resurrectEnabled",
 			"; false = tapping the resurrect key no longer resurrects; the prompt then reads\n"

@@ -277,7 +277,7 @@ namespace
 				return RE::BSEventNotifyControl::kContinue;
 			}
 			if (a_event->opening) {
-				if (PFR::Settings::GetSingleton().followersCarryBodies.load() && TradingWithTeammate()) {
+				if (TradingWithTeammate()) {
 					SetCarriedWeights(true);
 					g_weightsLifted.store(true);
 				}

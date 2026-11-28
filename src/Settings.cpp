@@ -143,8 +143,6 @@ namespace PFR
 
 		collectEnabled.store(
 			ini.GetBoolValue("Collect", "collectEnabled", collectEnabled.load()));
-		followersCarryBodies.store(
-			ini.GetBoolValue("Collect", "followersCarryBodies", followersCarryBodies.load()));
 
 		resurrectKeyboard.store(static_cast<int32_t>(
 			ini.GetLongValue("Hotkeys", "resurrectKeyboard", resurrectKeyboard.load())));

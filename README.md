@@ -51,7 +51,7 @@ so a corpse behaves exactly as before until you ask for more.
   carry the corpse as an inventory item named "<Name>'s body" (weight = body +
   its gear). Drop the item to set the body back down where you dropped it. You
   can hand a carried body to a follower: bodies don't count against their carry
-  limit while you trade (`followersCarryBodies`). This reimplements
+  limit while you trade. This reimplements
   the *Collect Bodies* mod in C++ and fixes its three known bugs:
   1. **Names/weights no longer reset to "Collected Corpse"/1 after reload** —
      every carried corpse is mirrored into this plugin's SKSE cosave and
@@ -126,9 +126,7 @@ missing, with its default value and comment, and leaves every line you already h
   false = base-object name like "Bandit"), `graveDestroyEnabled` (default true),
   `graveDestroyModifier` (default 42 = LShift, also the corpse reveal key),
   `graveDestroyKey` (default 18 = E), `graveDestroyGamepad` (default -1).
-- `[Collect]` `collectEnabled` (default true — false removes the Take hold),
-  `followersCarryBodies` (default true — bodies weigh 0 while trading with a
-  follower so they can be handed over).
+- `[Collect]` `collectEnabled` (default true — false removes the Take hold).
 - `[General]` `debug` (default false — true writes debug lines to the log).
 - A key set to -1 on both keyboard and gamepad removes that prompt line.
 
@@ -139,6 +137,9 @@ missing, with its default value and comment, and leaves every line you already h
   the gear you had looted came back, so it could be taken twice, and items you had given them
   were lost). They now come back with what they still carry. The `resurrectResetInventory`
   setting is gone; an old INI line for it does nothing.
+- Handing a carried body to a follower always works (bodies weigh nothing while you trade
+  with a follower). The `followersCarryBodies` setting is gone; an old INI line for it does
+  nothing.
 - An INI from an older version gets the settings it is missing added, with their defaults and
   comments. Lines already in it are not changed.
 
