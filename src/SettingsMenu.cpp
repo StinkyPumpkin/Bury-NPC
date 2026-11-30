@@ -224,7 +224,9 @@ namespace
 			}
 			const auto code = static_cast<int32_t>(button->GetIDCode());
 			if (code == 0x01) {
-				g_armedRow.store(kNoRow);  // Esc = cancel
+				// SKSE Menu Framework closes its window on Esc before the mods see the key, so
+				// Esc can only cancel together with closing; the page says to click again instead.
+				g_armedRow.store(kNoRow);
 			} else {
 				g_caughtKey.store(code);
 			}
@@ -298,6 +300,10 @@ namespace
 				SetKey(setting, -1);
 			}
 		}
+		if (waiting) {
+			ImGuiMCP::SameLine();
+			ImGuiMCP::TextDisabled("click it again to cancel");
+		}
 		ImGuiMCP::PopID();
 	}
 
@@ -345,7 +351,7 @@ namespace
 		auto& s = Settings::GetSingleton();
 
 		ImGuiMCP::SeparatorText("Keys");
-		ImGuiMCP::TextDisabled("Click a key, then press the new one. Esc cancels. Unmap hides that prompt.");
+		ImGuiMCP::TextDisabled("Click a key, then press the new one. Click it again to cancel. Unmap hides that prompt.");
 		for (int row = 0; row < kKeyRows; ++row) {
 			KeyRowUI(row);
 		}
