@@ -1,8 +1,8 @@
-Bury - Take Bodies 1.6.2
+Bury - Take Bodies 1.7.0
 SKSE prompts to bury, take and pick up dead bodies.
 
 Source code: https://github.com/StinkyPumpkin/Bury-NPC
-This build:  https://github.com/StinkyPumpkin/Bury-NPC/tree/v1.6.2
+This build:  https://github.com/StinkyPumpkin/Bury-NPC/tree/v1.7.0
 
 LICENSE
 Copyright (C) 2026 StinkyPumpkin

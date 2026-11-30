@@ -135,7 +135,7 @@ missing, with its default value and comment, and leaves every line you already h
 
 ## Changelog
 
-**Next (not released yet)**
+**1.7.0**
 - Resurrect no longer resets the actor's inventory (it worked like console `resurrect 1`:
   the gear you had looted came back, so it could be taken twice, and items you had given them
   were lost). They now come back with what they still carry. The `resurrectResetInventory`
