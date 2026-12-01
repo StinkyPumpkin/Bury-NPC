@@ -57,6 +57,18 @@ namespace
 	// Only people (ActorTypeNPC, Skyrim.esm 0x13794) keep their belongings in the grave.
 	RE::BGSKeyword*             g_actorTypeNPC = nullptr;
 
+	// Where a grave may be dug indoors: location type keywords (Skyrim.esm), see CanDigHere.
+	struct DigLocTypes
+	{
+		std::vector<RE::BGSKeyword*> burial;  // temples, Halls of the Dead
+		std::vector<RE::BGSKeyword*> never;   // homes, inns, shops, castles, guilds, jails, barracks, ships
+		std::vector<RE::BGSKeyword*> wild;    // caves, ruins, crypts, mines
+	};
+	DigLocTypes                 g_digLocTypes;
+	// Solitude's Hall of the Dead (Skyrim.esm 0x200A1) is tagged a wealthy home and
+	// not a temple, in vanilla and in USSEP alike.
+	RE::BGSLocation*            g_solitudeHallOfTheDead = nullptr;
+
 	// Bumped on every new game / load. Work that waits (the dig animation, the
 	// bury-box check) holds FormIDs from the game it started in; a temporary ID
 	// can belong to a different object after a load, so it stops if this moved.
@@ -116,7 +128,8 @@ namespace
 	// corpse's rotation, and a ragdoll's X/Y rotation can be anything, so on rough
 	// ground the headstone came out tilted or upside down. Keep only a heading
 	// (turned toward the player) and, outdoors, sit it on the terrain under the body.
-	void StandGraveUpright(RE::TESObjectREFR* a_grave, RE::TESObjectREFR* a_body)
+	void StandGraveUpright(RE::TESObjectREFR* a_grave, RE::TESObjectREFR* a_body,
+		RE::NiPoint3* a_posOut = nullptr, float* a_headingOut = nullptr)
 	{
 		if (!a_grave || !a_body) return;
 
@@ -133,6 +146,8 @@ namespace
 
 		MoveRefTo(a_grave, a_grave->GetParentCell(), a_grave->GetWorldspace(),
 			pos, RE::NiPoint3{ 0.0f, 0.0f, heading });
+		if (a_posOut) *a_posOut = pos;
+		if (a_headingOut) *a_headingOut = heading;
 	}
 
 	// The grave for an urn being buried again. The urn can sit right at the player's
@@ -539,6 +554,177 @@ namespace
 		}).detach();
 	}
 
+	// ------------------------------------------------------------------
+	// Where a grave may be dug. Outdoors: anywhere, as before. Indoors only
+	// where the dead are laid to rest or the floor is earth:
+	//   1. a temple or Hall of the Dead (the location or a parent)        yes
+	//   2. a home, inn, shop, castle, guild, jail, barracks or ship        no
+	//   3. a cave, ruin, crypt or mine (LocTypeDungeon, LocTypeMine)       yes
+	//   4. anywhere else (a cell with no location, ...): only on earth -
+	//      dirt, grass, gravel, mud, sand, snow or ash under the player's
+	//      feet (the dig plays where the player stands, beside the body)
+	// Halls of the Dead are also tagged as dwellings, so rule 1 comes first.
+	// ------------------------------------------------------------------
+	enum class DigSpot
+	{
+		kYes,
+		kNotHere,  // rule 2
+		kTooHard   // rule 4, not earth
+	};
+
+	bool LocChainHas(const RE::BGSLocation* a_loc, const std::vector<RE::BGSKeyword*>& a_keywords)
+	{
+		for (int depth = 0; a_loc && depth < 16; a_loc = a_loc->parentLoc, ++depth) {
+			for (auto* kw : a_keywords) {
+				if (kw && a_loc->HasKeyword(kw)) return true;
+			}
+		}
+		return false;
+	}
+
+	bool IsEarth(RE::MATERIAL_ID a_material)
+	{
+		using M = RE::MATERIAL_ID;
+		switch (a_material) {
+		case M::kDirt:
+		case M::kGrass:
+		case M::kGravel:
+		case M::kMud:
+		case M::kSand:
+		case M::kSnow:
+		case M::kAsh:
+			return true;
+		default:
+			return false;
+		}
+	}
+
+	DigSpot CanDigHere(RE::TESObjectREFR* a_body)
+	{
+		auto* cell = a_body ? a_body->GetParentCell() : nullptr;
+		if (!cell || !cell->IsInteriorCell()) return DigSpot::kYes;
+
+		const RE::BGSLocation* loc = a_body->GetCurrentLocation();
+		if (!loc) loc = cell->GetLocation();
+		auto* player = RE::PlayerCharacter::GetSingleton();
+		auto* ctrl = player ? player->GetCharController() : nullptr;
+		const RE::MATERIAL_ID floor = ctrl ? ctrl->surfaceMaterial : RE::MATERIAL_ID::kNone;
+
+		DigSpot     spot;
+		const char* why;
+		if ((g_solitudeHallOfTheDead && loc == g_solitudeHallOfTheDead) || LocChainHas(loc, g_digLocTypes.burial)) {
+			spot = DigSpot::kYes;
+			why = "temple / Hall of the Dead";
+		} else if (LocChainHas(loc, g_digLocTypes.never)) {
+			spot = DigSpot::kNotHere;
+			why = "home, inn, shop, castle, guild, jail, barracks or ship";
+		} else if (LocChainHas(loc, g_digLocTypes.wild)) {
+			spot = DigSpot::kYes;
+			why = "cave, ruin or mine";
+		} else if (IsEarth(floor)) {
+			spot = DigSpot::kYes;
+			why = "earth floor";
+		} else {
+			spot = DigSpot::kTooHard;
+			why = "floor is not earth";
+		}
+		logger::info("Bury indoors: cell '{}', location '{}' {:08X}, floor {} -> {} ({})",
+			cell->GetFullName() ? cell->GetFullName() : "", loc && loc->GetFullName() ? loc->GetFullName() : "",
+			loc ? loc->GetFormID() : 0, RE::MaterialIDToString(floor), spot == DigSpot::kYes ? "dig" : "refused", why);
+		return spot;
+	}
+
+	// ------------------------------------------------------------------
+	// A new grave must not cover another body. In game 12-01 a bandit lying
+	// beside the one being buried ended up under the mound, where nobody could
+	// reach him. Every other dead actor inside the grave's footprint goes just
+	// outside it, on the side where it already lay (behind the grave when it lay
+	// on the middle line). A ragdoll does not move inside its own cell (console
+	// moveto left that bandit where he lay), so it goes the way a carried body
+	// does: out to the holding cell, and a few frames later back to its new spot,
+	// from where it ragdolls down.
+	// ------------------------------------------------------------------
+	constexpr float kGraveHalfLen = 129.0f;  // PFR_GraveActivator bounds: x -129..129
+	constexpr float kGraveHalfWid = 52.0f;   //                             y -52..52
+	constexpr float kBodyMargin = 30.0f;     // a body this close to the edge is under it too
+	constexpr float kPushClear = 60.0f;      // how far past the long edge it is set down
+
+	// a_buried: the body going into this grave; a_buriedActor: the actor behind it
+	// when it is an ash pile (it can still stand in the cell, turned to ash).
+	void PushBodiesOffGrave(RE::TESObjectREFR* a_grave, const RE::NiPoint3& a_center, float a_heading,
+		RE::FormID a_buried, RE::FormID a_buriedActor = 0)
+	{
+		auto* marker = PickupManager::GetHoldingMarker();
+		auto* cell = a_grave ? a_grave->GetParentCell() : nullptr;
+		if (!marker || !cell) return;
+
+		const RE::NiPoint3 fwd{ std::sin(a_heading), std::cos(a_heading), 0.0f };    // toward the player
+		const RE::NiPoint3 right{ std::cos(a_heading), -std::sin(a_heading), 0.0f };  // along the mound
+
+		struct Push
+		{
+			RE::FormID   id;
+			RE::NiPoint3 to;
+			float        heading;
+		};
+		std::vector<Push> pushes;
+		// One cell only (the grid walk can crash while exterior cells stream in, see
+		// PickupManager::FindDroppedToken). A body across an exterior cell border is missed.
+		cell->ForEachReference([&](RE::TESObjectREFR* a_ref) {
+			using R = RE::BSContainer::ForEachResult;
+			if (!a_ref || a_ref->GetFormID() == a_buried || (a_buriedActor && a_ref->GetFormID() == a_buriedActor) ||
+				a_ref->IsDisabled() || a_ref->IsMarkedForDeletion()) {
+				return R::kContinue;
+			}
+			auto* actor = a_ref->As<RE::Actor>();
+			if (!actor || !actor->IsDead()) return R::kContinue;
+			const RE::NiPoint3 d = a_ref->GetPosition() - a_center;
+			if (std::abs(d.z) > 150.0f) return R::kContinue;  // a floor above or below
+			const float lx = d.x * right.x + d.y * right.y;
+			const float ly = d.x * fwd.x + d.y * fwd.y;
+			if (std::abs(lx) > kGraveHalfLen + kBodyMargin || std::abs(ly) > kGraveHalfWid + kBodyMargin) {
+				return R::kContinue;
+			}
+			const float side = ly > 1.0f ? 1.0f : -1.0f;
+			const float along = std::clamp(lx, -(kGraveHalfLen - 20.0f), kGraveHalfLen - 20.0f);
+			RE::NiPoint3 to = a_center + right * along + fwd * (side * (kGraveHalfWid + kPushClear));
+			// Dropped from a little above the floor. Outdoors the terrain there may be higher.
+			to.z = a_center.z + 30.0f;
+			const float ground = GroundZ(cell, to, 200.0f);
+			if (ground > to.z - 30.0f) to.z = std::max(to.z, ground + 30.0f);
+			pushes.push_back({ a_ref->GetFormID(), to, a_ref->GetAngleZ() });
+			return R::kContinue;
+		});
+		if (pushes.empty()) return;
+
+		for (const auto& p : pushes) {
+			if (auto* r = RE::TESForm::LookupByID<RE::TESObjectREFR>(p.id)) r->MoveTo(marker);
+			logger::info("Bury: body {:08X} lay under grave {:08X} - set down beside it at ({:.0f}, {:.0f}, {:.0f})",
+				p.id, a_grave->GetFormID(), p.to.x, p.to.y, p.to.z);
+		}
+
+		auto* ws = a_grave->GetWorldspace();
+		const RE::FormID cellID = cell->GetFormID();
+		const RE::FormID wsID = ws ? ws->GetFormID() : 0;
+		const std::uint32_t gen = g_generation.load();
+		std::thread([pushes, cellID, wsID, gen]() {
+			std::this_thread::sleep_for(std::chrono::milliseconds(250));
+			auto* task = SKSE::GetTaskInterface();
+			if (!task) return;
+			task->AddTask([pushes, cellID, wsID, gen]() {
+				if (g_generation.load() != gen) return;  // a save was loaded meanwhile
+				auto* toCell = RE::TESForm::LookupByID<RE::TESObjectCELL>(cellID);
+				auto* toWs = wsID ? RE::TESForm::LookupByID<RE::TESWorldSpace>(wsID) : nullptr;
+				if (!toCell) return;
+				for (const auto& p : pushes) {
+					if (auto* r = RE::TESForm::LookupByID<RE::TESObjectREFR>(p.id)) {
+						MoveRefTo(r, toCell, toWs, p.to, RE::NiPoint3{ 0.0f, 0.0f, p.heading });
+					}
+				}
+			});
+		}).detach();
+	}
+
 	void PlaceGraveAndBury(RE::FormID a_bodyID, std::string a_engraving)
 	{
 		auto* body = RE::TESForm::LookupByID<RE::TESObjectREFR>(a_bodyID);
@@ -556,6 +742,7 @@ namespace
 				return;
 			}
 			StandGraveForUrn(grave.get(), body);
+			PushBodiesOffGrave(grave.get(), grave->GetPosition(), grave->GetAngleZ(), a_bodyID);
 			grave->SetDisplayName(RE::BSFixedString(a_engraving), true);
 			PlayTurnUndeadSound();
 			body->SetActivationBlocked(false);
@@ -575,7 +762,10 @@ namespace
 			RE::NiPointer<RE::TESObjectREFR> grave =
 				body->PlaceObjectAtMe(g_graveActivator, true);
 			if (grave) {
-				StandGraveUpright(grave.get(), body);
+				RE::NiPoint3 gravePos = body->GetPosition();
+				float graveHeading = body->GetAngleZ();
+				StandGraveUpright(grave.get(), body, &gravePos, &graveHeading);
+				PushBodiesOffGrave(grave.get(), gravePos, graveHeading, a_bodyID, actor ? actor->GetFormID() : 0);
 				grave->SetDisplayName(RE::BSFixedString(a_engraving), true);
 				remainsID = CreateRemains(grave.get(), actor, ashes);
 				logger::info("Bury: grave {:08X} for {:08X}, remains {:08X}", grave->GetFormID(), a_bodyID, remainsID);
@@ -1141,6 +1331,24 @@ namespace RespectManager
 		}
 		g_actorTypeNPC = RE::TESForm::LookupByID<RE::BGSKeyword>(0x00013794);
 
+		// Location types for CanDigHere (all Skyrim.esm).
+		const auto kw = [](RE::FormID a_id) { return RE::TESForm::LookupByID<RE::BGSKeyword>(a_id); };
+		g_digLocTypes.burial = { kw(0x01CD56) /* LocTypeTemple */, kw(0x01CD58) /* LocTypeCemetery */ };
+		g_digLocTypes.never = {
+			kw(0x01CB87) /* LocTypeInn */, kw(0x01CB86) /* LocTypeStore */, kw(0x01CB85) /* LocTypeHouse */,
+			kw(0x0FC1A3) /* LocTypePlayerHouse */, kw(0x0130DC) /* LocTypeDwelling */,
+			kw(0x0504F9) /* LocTypeStewardsDwelling */, kw(0x01CD57) /* LocTypeCastle */, kw(0x01CD5A) /* LocTypeGuild */,
+			kw(0x01CD59) /* LocTypeJail */, kw(0x01CD55) /* LocTypeBarracks */, kw(0x01CD5B) /* LocTypeShip */
+		};
+		g_digLocTypes.wild = { kw(0x0130DB) /* LocTypeDungeon */, kw(0x018EF1) /* LocTypeMine */ };
+		g_solitudeHallOfTheDead = RE::TESForm::LookupByID<RE::BGSLocation>(0x000200A1);
+		const auto found = [](const std::vector<RE::BGSKeyword*>& a_v) {
+			return std::count_if(a_v.begin(), a_v.end(), [](auto* k) { return k != nullptr; });
+		};
+		logger::info("RespectManager: dig location types burial {}/{} never {}/{} wild {}/{}, Solitude Hall of the Dead={}",
+			found(g_digLocTypes.burial), g_digLocTypes.burial.size(), found(g_digLocTypes.never), g_digLocTypes.never.size(),
+			found(g_digLocTypes.wild), g_digLocTypes.wild.size(), g_solitudeHallOfTheDead != nullptr);
+
 		BuryDialogSink::GetSingleton().Register();
 		if (auto* idm = RE::BSInputDeviceManager::GetSingleton()) {
 			idm->AddEventSink(&EpitaphEnterSink::GetSingleton());
@@ -1348,6 +1556,17 @@ namespace RespectManager
 		if (!g_graveActivator) {
 			RE::SendHUDMessage::ShowHUDMessage("Bury needs BuryTakeBodies.esp enabled.");
 			return;
+		}
+
+		switch (CanDigHere(ref)) {
+		case DigSpot::kNotHere:
+			RE::SendHUDMessage::ShowHUDMessage("You can't dig a grave in here.");
+			return;
+		case DigSpot::kTooHard:
+			RE::SendHUDMessage::ShowHUDMessage("The floor here is too hard to dig a grave.");
+			return;
+		default:
+			break;
 		}
 
 		// Capture the deceased's name now (used as the first line of the grave).

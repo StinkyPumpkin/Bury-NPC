@@ -13,7 +13,9 @@ so a corpse behaves exactly as before until you ask for more.
 - **Shift + F, tap → Lay to Rest** — turn-undead sound, body removed. Quest
   items the body carried are handed to you first, so no quest gets stuck.
 - **Shift + F, hold → Bury with Gravestone** — needs a shovel in your inventory
-  (`requiresShovel`). Plays the shovel animation, then a text box asks for an
+  (`requiresShovel`). Outdoors you can dig anywhere; indoors only in temples, Halls of
+  the Dead, caves, ruins, crypts and mines, or on an earth floor, never in homes, inns,
+  shops, castles, guilds, jails, barracks or ships. Plays the shovel animation, then a text box asks for an
   **epitaph**; on confirm a gravestone (ships in `BuryTakeBodies.esp`) is
   placed at the body inscribed with the deceased's **display name** (Real
   Names / rename mods show correctly) + your message. Press Enter on an empty
@@ -140,9 +142,16 @@ missing, with its default value and comment, and leaves every line you already h
   the gear you had looted came back, so it could be taken twice, and items you had given them
   were lost). They now come back with what they still carry. The `resurrectResetInventory`
   setting is gone; an old INI line for it does nothing.
-- Handing a carried body to a follower always works (bodies weigh nothing while you trade
-  with a follower). The `followersCarryBodies` setting is gone; an old INI line for it does
-  nothing.
+- A follower takes a carried body whatever it weighs: bodies weigh nothing while you trade
+  with a follower. A follower who is already at their carry limit still takes nothing (the
+  game's own rule), so make room first. The `followersCarryBodies` setting is gone; an old
+  INI line for it does nothing.
+- Indoors a grave can only be dug in temples and Halls of the Dead, in caves, ruins, crypts
+  and mines, or on an earth floor (dirt, grass, gravel, mud, sand, snow, ash). Never in
+  homes (player homes too), inns, shops, castles, guilds, jails, barracks or ships.
+  Outdoors nothing changes.
+- A new grave no longer covers another body lying next to the one being buried: that body
+  is set down just beside the grave.
 - An INI from an older version gets the settings it is missing added, with their defaults and
   comments. Lines already in it are not changed.
 - Optional settings page in SKSE Menu Framework (Bury - Take Bodies > Settings): keys,
