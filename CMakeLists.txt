@@ -50,7 +50,9 @@ add_commonlibsse_plugin(${PROJECT_NAME} MINIMUM_SKSE_VERSION 0.0.0 SOURCES
 )
 target_compile_features(${PROJECT_NAME} PRIVATE cxx_std_23)
 target_precompile_headers(${PROJECT_NAME} PRIVATE src/pch.h)
-target_compile_definitions(${PROJECT_NAME} PRIVATE BTB_COMMONLIB_VERSION="${BTB_CLIB_VERSION}")
+target_compile_definitions(${PROJECT_NAME} PRIVATE
+    BTB_COMMONLIB_VERSION="${BTB_CLIB_VERSION}"
+    BTB_VERSION="${PROJECT_VERSION}")
 
 # SimpleIni, SkyPrompt API and QuickLoot API headers are vendored in include/.
 target_include_directories(${PROJECT_NAME} PRIVATE

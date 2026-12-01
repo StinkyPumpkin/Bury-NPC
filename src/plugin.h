@@ -18,5 +18,6 @@
 namespace Plugin
 {
 	inline constexpr auto NAME = "BuryTakeBodies";
-	inline constexpr auto VERSION = "1.6.2.0";
+	// From project(VERSION ...) in CMakeLists.txt, so the log line can't go stale again.
+	inline constexpr auto VERSION = BTB_VERSION;
 }
